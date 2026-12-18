@@ -5,25 +5,80 @@ const menuToggle = document.querySelector('.menu-toggle');
 const navigation = document.querySelector('#site-nav');
 
 if (menuToggle && navigation) {
+  const dropdowns = [...navigation.querySelectorAll('.nav-dropdown')];
+  const desktopHover = window.matchMedia(
+    '(min-width: 901px) and (hover: hover) and (pointer: fine)'
+  );
+
+  function closeDropdowns(except = null) {
+    dropdowns.forEach(dropdown => {
+      if (dropdown !== except) dropdown.open = false;
+    });
+  }
+
   function closeMenu() {
+    closeDropdowns();
     navigation.classList.remove('is-open');
     menuToggle.setAttribute('aria-expanded', 'false');
     menuToggle.setAttribute('aria-label', 'Open menu');
   }
 
+  // Native <details> supports touch, click and keyboard without extra scripting.
+  // Enhance it with desktop hover and keep only one dropdown open at a time.
+  dropdowns.forEach(dropdown => {
+    dropdown.addEventListener('toggle', () => {
+      if (dropdown.open) closeDropdowns(dropdown);
+    });
+
+    dropdown.addEventListener('pointerenter', event => {
+      if (desktopHover.matches && event.pointerType === 'mouse') {
+        closeDropdowns(dropdown);
+        dropdown.open = true;
+      }
+    });
+
+    dropdown.addEventListener('pointerleave', event => {
+      if (desktopHover.matches && event.pointerType === 'mouse'
+          && !dropdown.contains(document.activeElement)) {
+        dropdown.open = false;
+      }
+    });
+
+    dropdown.addEventListener('focusout', event => {
+      if (desktopHover.matches && !dropdown.contains(event.relatedTarget)
+          && !dropdown.matches(':hover')) {
+        dropdown.open = false;
+      }
+    });
+  });
+
   menuToggle.addEventListener('click', () => {
     const open = navigation.classList.toggle('is-open');
     menuToggle.setAttribute('aria-expanded', String(open));
     menuToggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+    if (!open) closeDropdowns();
   });
 
-  navigation.querySelectorAll('a').forEach(link => link.addEventListener('click', closeMenu));
+  navigation.querySelectorAll('a').forEach(link => {
+    link.addEventListener('click', closeMenu);
+  });
+
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && navigation.classList.contains('is-open')) {
+    if (event.key !== 'Escape') return;
+
+    const openDropdown = dropdowns.find(dropdown => dropdown.open);
+    if (openDropdown) {
+      openDropdown.open = false;
+      openDropdown.querySelector('summary').focus();
+      return;
+    }
+
+    if (navigation.classList.contains('is-open')) {
       closeMenu();
       menuToggle.focus();
     }
   });
+
   document.addEventListener('click', event => {
     if (!navigation.contains(event.target) && !menuToggle.contains(event.target)) {
       closeMenu();
